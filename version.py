@@ -12,6 +12,6 @@ CHANGELOG = [
     "",
     "Справка — F1",
     "",
-    "Буду рад обратной связи!"
+    "Буду рад обратной связи!",
     "Telegram: @onasemnogene_abeparvovec",
 ]

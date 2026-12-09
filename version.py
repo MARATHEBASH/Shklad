@@ -3,7 +3,7 @@
 
 VERSION = "1.6.7"
 BUILD_DATE = "2026-12-09"
-AUTHOR = "Александрович"
+AUTHOR = "ALEXANDROVICH"
 APP_NAME = "Шклад"
 APP_TAGLINE = "Школьный учёт инвентаря"
 CHANGELOG = [

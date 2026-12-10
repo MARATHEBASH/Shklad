@@ -211,8 +211,8 @@ THEMES = {
         "success":   "#859900",
         "danger":    "#dc322f",
         "muted":     "#839496",
-        "sel_bg":    "#d5e8ee",
-        "sel_fg":    "#586e75",
+        "sel_bg":    "#b5d6e0",
+        "sel_fg":    "#073642",
         "group_bg":  "#e8e0c8",
     },
     "solarized_dark": {
@@ -227,41 +227,9 @@ THEMES = {
         "success":   "#859900",
         "danger":    "#dc322f",
         "muted":     "#657b83",
-        "sel_bg":    "#586e75",
+        "sel_bg":    "#2aa198",
         "sel_fg":    "#fdf6e3",
         "group_bg":  "#0a4652",
-    },
-    "dracula": {
-        "name": "Dracula",
-        "bg":        "#282a36",
-        "fg":        "#f8f8f2",
-        "panel":     "#44475a",
-        "accent":    "#bd93f9",
-        "accent_fg": "#282a36",
-        "border":    "#6272a4",
-        "row_alt":   "#313342",
-        "success":   "#50fa7b",
-        "danger":    "#ff5555",
-        "muted":     "#6272a4",
-        "sel_bg":    "#44475a",
-        "sel_fg":    "#f8f8f2",
-        "group_bg":  "#3a3d4f",
-    },
-    "nord": {
-        "name": "Nord",
-        "bg":        "#2e3440",
-        "fg":        "#d8dee9",
-        "panel":     "#3b4252",
-        "accent":    "#88c0d0",
-        "accent_fg": "#2e3440",
-        "border":    "#4c566a",
-        "row_alt":   "#353c4a",
-        "success":   "#a3be8c",
-        "danger":    "#bf616a",
-        "muted":     "#616e88",
-        "sel_bg":    "#434c5e",
-        "sel_fg":    "#eceff4",
-        "group_bg":  "#3f4a5c",
     },
     "gruvbox": {
         "name": "Gruvbox Dark",
@@ -275,41 +243,9 @@ THEMES = {
         "success":   "#b8bb26",
         "danger":    "#fb4934",
         "muted":     "#928374",
-        "sel_bg":    "#504945",
-        "sel_fg":    "#ebdbb2",
+        "sel_bg":    "#d79921",
+        "sel_fg":    "#282828",
         "group_bg":  "#45403d",
-    },
-    "one_dark": {
-        "name": "One Dark",
-        "bg":        "#282c34",
-        "fg":        "#abb2bf",
-        "panel":     "#3a3f4b",
-        "accent":    "#61afef",
-        "accent_fg": "#282c34",
-        "border":    "#4b5263",
-        "row_alt":   "#2f343f",
-        "success":   "#98c379",
-        "danger":    "#e06c75",
-        "muted":     "#5c6370",
-        "sel_bg":    "#3e4451",
-        "sel_fg":    "#e6e6e6",
-        "group_bg":  "#353a45",
-    },
-    "github_light": {
-        "name": "GitHub Light",
-        "bg":        "#ffffff",
-        "fg":        "#24292f",
-        "panel":     "#f6f8fa",
-        "accent":    "#0969da",
-        "accent_fg": "#ffffff",
-        "border":    "#d0d7de",
-        "row_alt":   "#f6f8fa",
-        "success":   "#1a7f37",
-        "danger":    "#cf222e",
-        "muted":     "#57606a",
-        "sel_bg":    "#ddf4ff",
-        "sel_fg":    "#24292f",
-        "group_bg":  "#eaeef2",
     },
     "monokai": {
         "name": "Monokai",
@@ -323,11 +259,46 @@ THEMES = {
         "success":   "#a6e22e",
         "danger":    "#f92672",
         "muted":     "#75715e",
-        "sel_bg":    "#49483e",
+        "sel_bg":    "#75715e",
         "sel_fg":    "#f8f8f2",
         "group_bg":  "#3a3a30",
     },
+    "winter": {
+        "name": "Зима ❄️",
+        "bg":        "#f0f8ff",
+        "fg":        "#1a3a5c",
+        "panel":     "#e0f0ff",
+        "accent":    "#4682b4",
+        "accent_fg": "#ffffff",
+        "border":    "#b0c8e0",
+        "row_alt":   "#e8f4ff",
+        "success":   "#2e8b57",
+        "danger":    "#cd5c5c",
+        "muted":     "#6a8caf",
+        "sel_bg":    "#b0d4f1",
+        "sel_fg":    "#0a2a4a",
+        "group_bg":  "#d0e8f8",
+    },
 }
+
+def theme_colors():
+    # Берем тему из THEMES по ключу из настроек
+    theme_key = SETTINGS.get("theme", "solarized_light")
+    
+    # Если ключа нет в THEMES (например, старый формат "light"/"dark"), 
+    # используем solarized_light или solarized_dark по умолчанию
+    if theme_key not in THEMES:
+        theme_key = "solarized_dark" if theme_key == "dark" else "solarized_light"
+    
+    theme = THEMES[theme_key]
+    
+    # Если в теме не задан sel_bg — вычисляем контрастный автоматически
+    if "sel_bg" not in theme or not theme.get("sel_bg"):
+        theme = dict(theme)  # копируем, чтобы не менять оригинал
+        theme["sel_bg"] = _contrast_color(theme.get("panel", "#ffffff"), factor=0.35)
+        theme["sel_fg"] = theme.get("fg", "#000000")
+        
+    return theme
 
 
 def get_theme():
@@ -366,25 +337,6 @@ def _contrast_color(hex_color, factor=0.35):
         b = int(b * (1 - factor))
         
     return f"#{r:02x}{g:02x}{b:02x}"
-
-def theme_colors():
-    theme = DARK if SETTINGS.get("theme") == "dark" else LIGHT
-    
-    # Если тема — это словарь из THEMES (с названием)
-    if SETTINGS.get("theme") in THEMES:
-        theme = THEMES[SETTINGS["theme"]]
-    else:
-        # Если тема — просто "light" или "dark" (старый формат)
-        theme = DARK if SETTINGS.get("theme") == "dark" else LIGHT
-        
-    # Если в теме не задан sel_bg — вычисляем контрастный автоматически
-    if "sel_bg" not in theme or not theme.get("sel_bg"):
-        theme = dict(theme)  # копируем, чтобы не менять оригинал
-        # Вычисляем контрастный цвет от фона строки (panel)
-        theme["sel_bg"] = _contrast_color(theme.get("panel", "#ffffff"), factor=0.35)
-        theme["sel_fg"] = theme.get("fg", "#000000")
-        
-    return theme
 
 
 # ============ СТАТУСЫ ============
@@ -435,6 +387,9 @@ def load_settings():
             if old == "dark":
                 s["theme"] = "solarized_dark"
             elif old == "light":
+                s["theme"] = "solarized_light"
+            elif old not in ("solarized_light", "solarized_dark", "gruvbox", "monokai", "winter"):
+                # Если тема удалена (dracula, nord, one_dark, github_light)
                 s["theme"] = "solarized_light"
             return s
         except Exception:

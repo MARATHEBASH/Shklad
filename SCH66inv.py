@@ -340,9 +340,51 @@ def get_theme():
         return THEMES["solarized_dark"]
     return THEMES["solarized_light"]
 
+def _contrast_color(hex_color, factor=0.35):
+    """
+    Возвращает контрастный цвет для выделения.
+    Если фон тёмный — делает его светлее, если светлый — темнее.
+    """
+    hex_color = hex_color.lstrip("#")
+    try:
+        r, g, b = int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16)
+    except ValueError:
+        return "#cccccc"
+        
+    # Яркость (0–255)
+    brightness = (r * 299 + g * 587 + b * 114) / 1000
+    
+    if brightness < 128:
+        # Тёмный фон → делаем светлее (выделение будет заметным)
+        r = min(255, int(r + (255 - r) * factor))
+        g = min(255, int(g + (255 - g) * factor))
+        b = min(255, int(b + (255 - b) * factor))
+    else:
+        # Светлый фон → делаем темнее
+        r = int(r * (1 - factor))
+        g = int(g * (1 - factor))
+        b = int(b * (1 - factor))
+        
+    return f"#{r:02x}{g:02x}{b:02x}"
 
 def theme_colors():
-    return get_theme()
+    theme = DARK if SETTINGS.get("theme") == "dark" else LIGHT
+    
+    # Если тема — это словарь из THEMES (с названием)
+    if SETTINGS.get("theme") in THEMES:
+        theme = THEMES[SETTINGS["theme"]]
+    else:
+        # Если тема — просто "light" или "dark" (старый формат)
+        theme = DARK if SETTINGS.get("theme") == "dark" else LIGHT
+        
+    # Если в теме не задан sel_bg — вычисляем контрастный автоматически
+    if "sel_bg" not in theme or not theme.get("sel_bg"):
+        theme = dict(theme)  # копируем, чтобы не менять оригинал
+        # Вычисляем контрастный цвет от фона строки (panel)
+        theme["sel_bg"] = _contrast_color(theme.get("panel", "#ffffff"), factor=0.35)
+        theme["sel_fg"] = theme.get("fg", "#000000")
+        
+    return theme
 
 
 # ============ СТАТУСЫ ============

@@ -75,7 +75,21 @@ def check_for_updates(parent):
             latest_version = data.get("tag_name", "").lstrip("v")
             download_url = data.get("html_url")
 
-            if latest_version and latest_version != CURRENT_VERSION:
+            # Сравниваем версии по частям (1.6.8 > 1.6.7), а не как строки
+            def version_tuple(v):
+                try:
+                    return tuple(int(x) for x in v.split("."))
+                except (ValueError, AttributeError):
+                    return (0,)
+
+            is_newer = False
+            if latest_version:
+                try:
+                    is_newer = version_tuple(latest_version) > version_tuple(CURRENT_VERSION)
+                except Exception:
+                    is_newer = False
+
+            if is_newer:
                 answer = messagebox.askyesno(
                     "Доступно обновление",
                     f"Доступна новая версия: v{latest_version}\n"
@@ -487,6 +501,14 @@ def init_db():
         )
     """)
 
+    # Миграция: добавляем колонки, если их нет
+    cur.execute("PRAGMA table_info(movements)")
+    mov_cols = [r[1] for r in cur.fetchall()]
+    if "from_location" not in mov_cols:
+        cur.execute("ALTER TABLE movements ADD COLUMN from_location TEXT")
+    if "to_location" not in mov_cols:
+        cur.execute("ALTER TABLE movements ADD COLUMN to_location TEXT")
+
     # --- item_history ---
     cur.execute("""
         CREATE TABLE IF NOT EXISTS item_history (
@@ -827,7 +849,7 @@ def move_items(item_ids, new_holder, new_location, status, reason="переме�
                                        doc_number, note)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (now, inv, name, old_holder, new_holder,
-                  old_location or "", new_location or "", 0,
+                  old_location or "—", new_location or "—", 0,
                   f"{reason}{extra}"))
             moved += 1
         except Exception:
@@ -2633,17 +2655,18 @@ class InventoryApp:
         frame = tk.Frame(self.tab_moves, bg=c["bg"])
         frame.pack(fill="both", expand=True, padx=10, pady=(4, 10))
 
-        cols = ("date", "inv", "name", "from_h", "to_h", "loc", "doc")
+        cols = ("date", "inv", "name", "from_h", "to_h", "from_loc", "to_loc", "doc")
         self.mov_tree = ttk.Treeview(
             frame, columns=cols, show="headings", selectmode="extended"
         )
         headers = {
-            "date": ("Дата", 140),
-            "inv": ("Номер", 120),
-            "name": ("Наименование", 240),
-            "from_h": ("От кого", 150),
-            "to_h": ("Кому", 150),
-            "loc": ("Место: откуда → куда", 220),
+            "date": ("Дата", 150),
+            "inv": ("Номер", 140),
+            "name": ("Наименование", 280),
+            "from_h": ("От кого", 160),
+            "to_h": ("Кому", 160),
+            "from_loc": ("Откуда", 140),
+            "to_loc": ("Куда", 140),
             "doc": ("№ накладной", 110),
         }
         for k, (txt, w) in headers.items():
@@ -2672,6 +2695,7 @@ class InventoryApp:
         v = self.mov_tree.item(row, "values")
         if len(v) < 3:
             return
+        # v = (date, inv, name, from_h, to_h, from_loc, to_loc, doc)
         inv = v[1]
         item_name = v[2]
         candidates = find_items_by_inv_name(inv, item_name)
@@ -3473,14 +3497,16 @@ class InventoryApp:
                 loc_display = f"{loc_from or '—'} → {loc_to or '—'}"
             else:
                 loc_display = "—"
+            # row: (id, date, inv, name, from_h, to_h, from_loc, to_loc, doc)
             values = (
-                row[1],          # date
-                row[2],          # inv
-                row[3],          # name
-                row[4] or "",    # from_holder
-                row[5] or "",    # to_holder
-                loc_display,     # место: откуда → куда
-                row[8] or "",    # doc_number
+                row[1],  # date
+                row[2],  # inv
+                row[3],  # name
+                row[4],  # from_h
+                row[5],  # to_h
+                row[6],  # from_loc
+                row[7],  # to_loc
+                row[8],  # doc
             )
             iid = self.mov_tree.insert("", "end", values=values)
             self._mov_iid_to_id[iid] = row[0]
@@ -5084,14 +5110,75 @@ class InventoryApp:
             self.root.config(cursor="watch")
             self.root.update_idletasks()
 
+            new_location = params.get("new_location", "") if params.get("update_location") else ""
+            to_holder = params.get("to_holder", "") if params.get("update_owner") else ""
+
+            # 1. Обновляем БД и movements ДО генерации накладной
+            conn = db_conn()
+            cur = conn.cursor()
+            for item_id in (ids or []):
+                # Получаем старые значения
+                cur.execute("""
+                    SELECT inv_number, name, location, holder
+                    FROM items WHERE id=?
+                """, (item_id,))
+                r = cur.fetchone()
+                if not r:
+                    continue
+                inv_number, item_name, old_location, old_holder = r
+                old_location = old_location or ""
+                old_holder = old_holder or ""
+
+                final_location = new_location if new_location else old_location
+                final_holder = to_holder if to_holder else old_holder
+
+                # Обновляем items
+                cur.execute("""
+                    UPDATE items SET location=?, holder=? WHERE id=?
+                """, (final_location, final_holder, item_id))
+
+                # Пишем в movements ОДНИМ INSERT (с inv_number, item_name)
+                cur.execute("""
+                    INSERT INTO movements (date, inv_number, item_name,
+                                           from_holder, to_holder,
+                                           from_location, to_location,
+                                           doc_number, note)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    datetime.now().strftime("%d.%m.%Y %H:%M"),
+                    inv_number or "—",
+                    item_name or "—",
+                    old_holder or "—",
+                    final_holder or "—",
+                    old_location or "—",
+                    final_location or "—",
+                    doc_number,
+                    params["reason"],
+                ))
+
+            conn.commit()
+            conn.close()
+
+            # 3. Обновляем items в памяти (для накладной)
+            updated_items = []
+            for it in items:
+                inv, name, holder, location, qty = it
+                updated_items.append((
+                    inv, name,
+                    to_holder if to_holder else holder,
+                    new_location if new_location else location,
+                    qty,
+                ))
+
+            # 4. Генерируем накладную с НОВЫМИ значениями
             if params.get("format") == "pdf" and HAS_REPORTLAB:
-                create_transfer_document_pdf(items, fn, doc_number,
+                create_transfer_document_pdf(updated_items, fn, doc_number,
                                              from_holder=params["from_holder"],
                                              to_holder=params["to_holder"],
                                              reason=params["reason"],
                                              organization=SETTINGS.get("organization", ""))
             else:
-                create_transfer_document(items, fn, doc_number,
+                create_transfer_document(updated_items, fn, doc_number,
                                          from_holder=params["from_holder"],
                                          to_holder=params["to_holder"],
                                          reason=params["reason"],
@@ -5105,21 +5192,6 @@ class InventoryApp:
             """, (doc_number, datetime.now().strftime("%d.%m.%Y %H:%M"),
                   params["from_holder"], params["to_holder"], params["reason"],
                   fn, json.dumps(items, ensure_ascii=False)))
-            for it in items:
-                conn.execute("""
-                    INSERT INTO movements (date, inv_number, item_name, from_holder,
-                                           to_holder, doc_number, note)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, (datetime.now().strftime("%d.%m.%Y %H:%M"), it[0], it[1],
-                      it[2], params["to_holder"], doc_number, params["reason"]))
-            if params.get("update_owner") and ids and params["to_holder"]:
-                for item_id in ids:
-                    conn.execute("UPDATE items SET holder=? WHERE id=?",
-                                 (params["to_holder"], item_id))
-            if params.get("update_location") and ids and params.get("new_location"):
-                for item_id in ids:
-                    conn.execute("UPDATE items SET location=? WHERE id=?",
-                                 (params["new_location"], item_id))
             conn.commit()
             conn.close()
             self.root.config(cursor="")

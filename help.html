@@ -2,30 +2,31 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Помощь — Шклад</title>
+<title>Помощь — Шклад v1.7.0</title>
 <style>
   body {
     font-family: "Segoe UI", Arial, sans-serif;
     max-width: 900px;
     margin: 30px auto;
     padding: 20px;
-    color: #333;
+    color: #1a3a5c;
     line-height: 1.6;
-    background: #fdf6e3;
+    background: #f0f8ff;
   }
   h1 {
-    color: #268bd2;
-    border-bottom: 2px solid #268bd2;
+    color: #4682b4;
+    border-bottom: 2px solid #4682b4;
     padding-bottom: 10px;
   }
   h2 {
-    color: #268bd2;
+    color: #4682b4;
     margin-top: 30px;
-    border-bottom: 1px solid #d3cbb7;
+    border-bottom: 1px solid #b0c8e0;
     padding-bottom: 4px;
   }
   code {
-    background: #f4f4f4;
+    background: #e0f0ff;
+    color: #1a3a5c;
     padding: 2px 6px;
     border-radius: 3px;
     font-family: Consolas, monospace;
@@ -37,15 +38,20 @@
     margin: 4px 0;
   }
   .note {
-    background: #fffbe6;
-    border-left: 4px solid #f0c040;
+    background: #e8f4ff;
+    border-left: 4px solid #4682b4;
     padding: 10px 15px;
     margin: 15px 0;
     border-radius: 4px;
   }
+  .note.warning {
+    background: #fff4e6;
+    border-left: 4px solid #cd5c5c;
+  }
   a {
-    color: #268bd2;
+    color: #4682b4;
     text-decoration: none;
+    font-weight: bold;
   }
   a:hover {
     text-decoration: underline;
@@ -53,21 +59,31 @@
   table {
     border-collapse: collapse;
     margin: 10px 0;
+    background: #ffffff;
   }
   th, td {
-    border: 1px solid #d3cbb7;
+    border: 1px solid #b0c8e0;
     padding: 6px 12px;
     text-align: left;
   }
   th {
-    background: #eee8d5;
+    background: #e0f0ff;
+    color: #1a3a5c;
+  }
+  .version {
+    background: #4682b4;
+    color: #ffffff;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.9em;
+    font-weight: bold;
   }
 </style>
 </head>
 <body>
 
-<h1>📖 Шклад — школьный учёт инвентаря</h1>
-<p>Краткое руководство по работе с программой. Версия 1.6.6.</p>
+<h1>❄️ Шклад — учёт инвентаря <span class="version">v1.7.0</span></h1>
+<p>Краткое руководство по работе с программой. Зимняя версия.</p>
 
 <h2>1. Добавление позиции</h2>
 <ul>
@@ -123,7 +139,7 @@
 <h2>8. Экспорт</h2>
 <ul>
   <li>«Экспорт ▾» → «Excel» — выгрузить весь список.</li>
-  <li>«Экспорт ▾» → «PDF» — выгрузить в PDF (нужен reportlab).</li>
+  <li>«Экспорт ▾» → «PDF» — выгрузить в PDF.</li>
   <li>«Кто чем владеет» — на вкладке «Сводка».</li>
 </ul>
 
@@ -146,7 +162,7 @@
 <ul>
   <li>Вкладка «Настройки» (после «Сводки»).</li>
   <li>Организация — в шапке накладной.</li>
-  <li>Тема — светлая / тёмная.</li>
+  <li>Тема — 5 вариантов (включая <b>Зима ❄</b>).</li>
   <li>Бэкапы — интервал, количество, автозапуск.</li>
   <li>Статусы и цвета — настройка статусов.</li>
   <li>Обновление владельца после накладной.</li>
@@ -196,7 +212,7 @@
   Здесь можно скачать последнюю версию, посмотреть список изменений и при необходимости вернуться к старой.
 </div>
 
-<div class="note">
+<div class="note warning">
   ⚠ <b>Важно:</b> не запускайте новый <code>.exe</code> из папки «Загрузки». Сначала замените старый файл в рабочей папке — иначе создастся новая база и вы потеряете старые данные.
 </div>
 

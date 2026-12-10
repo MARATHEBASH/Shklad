@@ -112,6 +112,7 @@ if "%MODE%"=="2" (
         --add-data "icon.ico;." ^
         --add-data "DejaVuSans.ttf;." ^
         --add-data "DejaVuSans-Bold.ttf;." ^
+        --add-data "splash.png;." ^
         --hidden-import reportlab ^
         --hidden-import reportlab.pdfbase._fontdata ^
         --hidden-import reportlab.pdfbase._fontdata_widths_arial ^

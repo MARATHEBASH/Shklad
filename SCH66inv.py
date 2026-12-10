@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-SCH66inv — учёт инвентаря
+Sklad — учёт инвентаря
 =========================
 Приложение для учёта инвентаря с поддержкой:
 - Фотографий позиций
@@ -11,7 +11,7 @@ SCH66inv — учёт инвентаря
 - Автоматических бэкапов
 - Аудита изменений
 
-Запуск:  python SCH66inv.py
+python SCH66inv.py
 """
 
 import os
@@ -22,6 +22,7 @@ import sqlite3
 import logging
 import threading
 import random
+import time
 import webbrowser
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, colorchooser
@@ -1552,11 +1553,20 @@ def set_window_icon(win):
 
 def center_window(win, parent=None):
     win.update_idletasks()
+    # Если окно скрыто (withdraw), размеры могут быть 1x1 — берём из geometry
     w = win.winfo_width()
     h = win.winfo_height()
     if w <= 1 or h <= 1:
-        w = win.winfo_reqwidth()
-        h = win.winfo_reqheight()
+        try:
+            geom = win.geometry()  # "1500x850+100+100"
+            if "x" in geom:
+                size_part = geom.split("+")[0]
+                w_str, h_str = size_part.split("x")
+                w = int(w_str)
+                h = int(h_str)
+        except Exception:
+            w = win.winfo_reqwidth()
+            h = win.winfo_reqheight()
     if parent is not None and parent.winfo_exists():
         px = parent.winfo_rootx()
         py = parent.winfo_rooty()
@@ -2317,7 +2327,7 @@ class InventoryApp:
         tk.Label(top, text="Поиск:", bg=c["bg"], fg=c["fg"],
                  font=("Segoe UI", 10)).pack(side="left")
         self.search_var = tk.StringVar()
-        self.search_var.trace("w", lambda *a: self.refresh_items())
+        self.search_var.trace_add("write", lambda *a: self.refresh_items())
         self.search_entry = tk.Entry(top, textvariable=self.search_var, width=25,
                      bg=c["panel"], fg=c["fg"], relief="flat", bd=0,
                      highlightthickness=1, highlightbackground=c["border"],
@@ -5462,11 +5472,10 @@ class InventoryApp:
 
 # ============ ЗАПУСК ============
 if __name__ == "__main__":
-    init_db()
-    if SETTINGS.get("backup_on_start"):
-        do_backup()
-    start_backup_scheduler()
+    import time
+    import threading
 
+    # === ГЛАВНОЕ ОКНО ===
     if HAS_DND:
         try:
             root = TkinterDnD.Tk()
@@ -5475,25 +5484,223 @@ if __name__ == "__main__":
     else:
         root = tk.Tk()
 
-    icon_file = resource_path("icon.ico")
-
-    def _apply_icon():
-        if os.path.exists(icon_file):
-            try:
-                root.iconbitmap(icon_file)
-                try:
-                    root.iconbitmap(default=icon_file)
-                except Exception:
-                    pass
-            except Exception:
-                pass
-
-    _apply_icon()
-    app = InventoryApp(root)
+    root.withdraw()  # скрываем до окончания загрузки
     root.update_idletasks()
-    # Центрируем главное окно
-    center_window(root)
-    _apply_icon()
-    root.after(200, _apply_icon)
-    root.after(1000, _apply_icon)
+
+    # Применяем иконку сразу
+    icon_file = resource_path("icon.ico")
+    if os.path.exists(icon_file):
+        try:
+            root.iconbitmap(icon_file)
+        except Exception:
+            pass
+
+    # === ЗАСТАВКА ===
+    splash_root = tk.Toplevel(root)
+    splash_root.overrideredirect(True)
+    splash_root.configure(bg="#1a2639")
+
+    SW, SH = 500, 320
+    screen_w = splash_root.winfo_screenwidth()
+    screen_h = splash_root.winfo_screenheight()
+    x = (screen_w - SW) // 2
+    y = (screen_h - SH) // 2
+    splash_root.geometry(f"{SW}x{SH}+{x}+{y}")
+    splash_root.lift()
+    splash_root.attributes("-topmost", True)
+
+    # Картинка или зимний fallback
+    try:
+        from PIL import Image, ImageTk
+        splash_img = Image.open(resource_path("splash.png"))
+        splash_img = splash_img.resize((400, 200), Image.LANCZOS)
+        splash_photo = ImageTk.PhotoImage(splash_img)
+        lbl = tk.Label(splash_root, image=splash_photo, bg="#1a2639")
+        lbl.image = splash_photo
+        lbl.pack(pady=(30, 10))
+        # Версия под картинкой
+        tk.Label(splash_root, text=f"Шклад v{VERSION}",
+                 font=("Segoe UI", 10, "bold"),
+                 bg="#1a2639", fg="#c0caf5").pack(pady=(0, 5))
+        tk.Label(splash_root, text="Учёт инвентаря",
+                 font=("Segoe UI", 9, "italic"),
+                 bg="#1a2639", fg="#565f89").pack(pady=(0, 10))
+    except Exception:
+        import random
+        canvas_snow = tk.Canvas(splash_root, width=SW, height=SH,
+                                 bg="#1a2639", highlightthickness=0)
+        canvas_snow.place(x=0, y=0, relwidth=1, relheight=1)
+
+        flakes = []
+        for _ in range(15):
+            fx = random.randint(0, SW)
+            fy = random.randint(-SH, 0)
+            size = random.choice([10, 12, 14, 16])
+            char = random.choice(["❄", "❅", "❆", "✻", "✼", "✽", "❉", "❊"])
+            item = canvas_snow.create_text(fx, fy, text=char,
+                                            font=("Segoe UI Emoji", size),
+                                            fill="#7aa2f7")
+            flakes.append({"id": item, "x": fx, "y": fy, "speed": random.uniform(1.0, 2.5)})
+
+        def animate_snow():
+            for f in flakes:
+                f["y"] += f["speed"]
+                if f["y"] > SH:
+                    f["y"] = -20
+                    f["x"] = random.randint(0, SW)
+                canvas_snow.coords(f["id"], f["x"], f["y"])
+            splash_root.after(16, animate_snow)
+
+        animate_snow()
+
+        title_frame = tk.Frame(splash_root, bg="#1a2639")
+        title_frame.place(relx=0.5, rely=0.4, anchor="center")
+        tk.Label(title_frame, text="Шклад",
+                 font=("Segoe UI", 32, "bold"),
+                 bg="#1a2639", fg="#7aa2f7").pack()
+        tk.Label(title_frame, text="Учёт инвентаря",
+                 font=("Segoe UI", 12),
+                 bg="#1a2639", fg="#c0caf5").pack(pady=(0, 6))
+        tk.Label(title_frame, text=f"Версия v{VERSION}",
+                 font=("Segoe UI", 9, "italic"),
+                 bg="#1a2639", fg="#565f89").pack()
+
+    # Полоса загрузки
+    bar_frame = tk.Frame(splash_root, bg="#1a2639")
+    bar_frame.pack(side="bottom", pady=(0, 30))
+    bar_canvas = tk.Canvas(bar_frame, width=400, height=8,
+                           bg="#243149", highlightthickness=0)
+    bar_canvas.pack()
+    bar_rect = bar_canvas.create_rectangle(0, 0, 0, 8, fill="#7aa2f7", outline="")
+
+    status_label = tk.Label(splash_root, text="Загрузка...",
+                            font=("Segoe UI", 9), bg="#1a2639", fg="#565f89")
+    status_label.pack(side="bottom", pady=(0, 5))
+
+    splash_root.update()
+
+    # === ФЛАГИ (защита от зацикливания) ===
+    state = {
+        "finished": False,
+        "progress": 0,
+        "animating": True,
+    }
+
+    # === АНИМАЦИЯ ПОЛОСЫ ===
+    def animate_bar():
+        if not state["animating"]:
+            return
+        if state["progress"] < 100:
+            state["progress"] += 2
+            if state["progress"] > 100:
+                state["progress"] = 100
+            bar_canvas.coords(bar_rect, 0, 0, state["progress"] * 4, 8)
+            if state["progress"] >= 90:
+                status_label.configure(text="Почти готово...")
+            if state["progress"] < 100:
+                splash_root.after(30, animate_bar)
+
+    animate_bar()
+
+    start_time = time.time()
+    MIN_SHOW = 6.0  # 
+    MAX_SHOW = 30.0
+
+
+    # === ЗАВЕРШЕНИЕ (один раз) ===
+    def finish_splash(error=None):
+        if state["finished"]:
+            return
+        state["finished"] = True
+        state["animating"] = False
+
+        if error:
+            status_label.configure(text=f"Ошибка: {error}")
+            splash_root.update()
+            splash_root.after(2000, _show_main)
+        else:
+            state["progress"] = 100
+            bar_canvas.coords(bar_rect, 0, 0, 400, 8)
+            status_label.configure(text="Готово!")
+            splash_root.update()
+            splash_root.after(300, _show_main)
+
+    # === ПОКАЗ ГЛАВНОГО ОКНА ===
+    def _show_main():
+        try:
+            splash_root.destroy()
+        except Exception:
+            pass
+        try:
+            root.deiconify()
+            root.update_idletasks()
+            center_window(root)
+            root.lift()
+            root.focus_force()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+
+    # === ЗАГРУЗКА ДАННЫХ (в фоне) ===
+    def load_data():
+        try:
+            init_db()
+            if SETTINGS.get("backup_on_start"):
+                do_backup()
+            start_backup_scheduler()
+            # UI — в главном потоке
+            root.after(0, create_app)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            root.after(0, lambda: finish_splash(str(e)))
+
+    # === СОЗДАНИЕ UI (в главном потоке) ===
+    def create_app():
+        try:
+            app = InventoryApp(root)
+            root.update_idletasks()
+            center_window(root)
+
+            def _apply_icon():
+                if os.path.exists(icon_file):
+                    try:
+                        root.iconbitmap(icon_file)
+                        try:
+                            root.iconbitmap(default=icon_file)
+                        except Exception:
+                            pass
+                    except Exception:
+                        pass
+            _apply_icon()
+            root.after(200, _apply_icon)
+            root.after(1000, _apply_icon)
+
+            # Ждём MIN_SHOW секунд
+            elapsed = time.time() - start_time
+            if elapsed < MIN_SHOW:
+                wait_ms = int((MIN_SHOW - elapsed) * 1000)
+                root.after(wait_ms, finish_splash)
+            else:
+                finish_splash()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            finish_splash(str(e))
+
+    # === ТАЙМАУТ (30 секунд) ===
+    def timeout_check():
+        if state["finished"]:
+            return
+        elapsed = time.time() - start_time
+        if elapsed > MAX_SHOW:
+            finish_splash("Превышено время загрузки (30 сек)")
+        else:
+            root.after(1000, timeout_check)
+
+    timeout_check()
+
+    # === СТАРТ ===
+    threading.Thread(target=load_data, daemon=True).start()
+
     root.mainloop()

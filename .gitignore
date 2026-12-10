@@ -221,3 +221,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ===== Шклад: локальные данные =====
+inventory.db
+settings.json
+app.log
+
+# Папки с данными
+backup/
+photos/
+dist/
+build/
+*.spec
+
+# Скрипты сборки (не нужны пользователям)
+bump_version.py
+build.bat
+png2ico.py
+

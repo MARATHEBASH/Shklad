@@ -1,8 +1,7 @@
 # 🐱 Шклад — учёт инвентаря
 
 > Простое и удобное приложение для учёта инвентаря в школе.
-
-![Версия](https://img.shields.io/badge/version-1.6.8-blue)
+> 
 ![Платформа](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![Лицензия](https://img.shields.io/badge/license-MIT-green)
 
